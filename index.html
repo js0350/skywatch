@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SkyWatch</title>
+<meta name="description" content="Live flight map with aircraft details, routes, squawk codes, airport frequencies and ATC audio.">
+<meta name="theme-color" content="#0b1416">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700&family=Inter:wght@400;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map" aria-label="Flight map"></div>
+
+<header id="top">
+  <div id="brand">SkyWatch</div>
+  <div id="searchwrap">
+    <input id="search" type="search" placeholder="Airport, flight, registration" autocomplete="off" aria-label="Search">
+    <ul id="results" hidden></ul>
+  </div>
+  <button id="btn-settings" class="icon" aria-label="Settings">
+    <svg viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm7.4-2.5.1-1-.1-1 2-1.6-2-3.4-2.4 1a7 7 0 0 0-1.7-1L15 2h-4l-.3 2.5a7 7 0 0 0-1.7 1l-2.4-1-2 3.4L6.6 11l-.1 1 .1 1-2 1.6 2 3.4 2.4-1c.5.4 1.1.7 1.7 1L11 22h4l.3-2.5c.6-.3 1.2-.6 1.7-1l2.4 1 2-3.4-2-1.6Z"/></svg>
+  </button>
+</header>
+
+<div id="status"><span id="count">Loading…</span><span id="src"></span></div>
+
+<div id="fabs">
+  <button id="btn-locate" class="icon" aria-label="Go to my location">
+    <svg viewBox="0 0 24 24"><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2" class="fill"/></svg>
+  </button>
+  <button id="btn-base" class="icon" aria-label="Map style: dark, streets or satellite">
+    <svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5"/></svg>
+  </button>
+  <button id="btn-airports" class="icon on" aria-label="Show airports" aria-pressed="true">
+    <svg viewBox="0 0 24 24"><path d="M4 20h16M7 20V9h10v11M9 9V5h6v4M3 9h18"/></svg>
+  </button>
+</div>
+
+<section id="sheet" hidden aria-live="polite">
+  <div id="grab"></div>
+  <button id="sheet-close" class="icon" aria-label="Close">
+    <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+  </button>
+  <div id="sheet-body"></div>
+</section>
+
+<div id="player" hidden>
+  <div id="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div id="pl-text"><b id="pl-title"></b><span id="pl-sub"></span></div>
+  <a id="pl-open" class="btn" target="_blank" rel="noopener" hidden>Open on LiveATC</a>
+  <button id="pl-toggle" class="icon" aria-label="Pause">
+    <svg viewBox="0 0 24 24"><path id="pl-icon" d="M8 5v14M16 5v14"/></svg>
+  </button>
+  <button id="pl-stop" class="icon" aria-label="Stop">
+    <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+  </button>
+</div>
+
+<dialog id="settings">
+  <form method="dialog" id="settings-form">
+    <h2>Settings</h2>
+    <label>Flight data source
+      <select id="set-source">
+        <option value="airplanes">airplanes.live (free, 1 req/s)</option>
+        <option value="adsblol">adsb.lol (free, ODbL)</option>
+        <option value="demo">Demo traffic (offline)</option>
+      </select>
+    </label>
+    <label>Your SkyWatch relay <small>Your Cloudflare Worker from worker/proxy.js. It lists and plays LiveATC feeds, and relays flight data if your browser blocks it.</small>
+      <input id="set-proxy" type="url" placeholder="https://skywatch-relay.yourname.workers.dev" autocomplete="off">
+    </label>
+    <label>Relay key <small>The KEY secret you set on the worker.</small>
+      <input id="set-key" type="password" autocomplete="off">
+    </label>
+    <label>Refresh every
+      <select id="set-rate"><option value="3000">3 s</option><option value="5000">5 s</option><option value="10000">10 s</option></select>
+    </label>
+    <h3>My audio feeds</h3>
+    <p class="note">Feeds you add for an airport are kept on this device only.</p>
+    <ul id="feed-list"></ul>
+    <div class="row">
+      <button value="cancel" class="ghost">Close</button>
+      <button id="set-save" value="save" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="feed-dialog">
+  <form method="dialog" id="feed-form">
+    <h2>Add audio feed</h2>
+    <p class="note" id="feed-for"></p>
+    <label>Link <small>Paste a LiveATC link (the feed page, its “Listen” link, or a .pls link) or any direct MP3/AAC stream URL.</small>
+      <input id="feed-url" required placeholder="https://www.liveatc.net/hlisten.php?mount=kjfk_twr…" autocomplete="off"></label>
+    <label>Name <small>Optional. Filled in for LiveATC links.</small><input id="feed-label" placeholder="Tower" maxlength="40"></label>
+    <p class="note">For your own listening. LiveATC streams are for personal, non-commercial use under LiveATC’s terms.</p>
+    <div class="row">
+      <button value="cancel" class="ghost" formnovalidate>Cancel</button>
+      <button value="ok" class="primary">Add feed</button>
+    </div>
+  </form>
+</dialog>
+
+<audio id="audio" preload="none"></audio>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
