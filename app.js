@@ -144,12 +144,14 @@ const isEmg = d => ['7500', '7600', '7700'].includes(d.squawk) || (d.emergency &
 
 function acIcon(d, sel) {
   const cls = 'ac' + (onGround(d) ? ' gnd' : '') + (isEmg(d) ? ' emg' : '') + (sel ? ' sel' : '');
-  const z = map.getZoom(), al = (z >= 8 || sel) && airlineOf(d);
+  const z = map.getZoom(), al = (z >= 6 || sel) && airlineOf(d);
   const logo = al ? `<img class="ac-logo" alt="" src="https://pics.avs.io/120/40/${encodeURIComponent(al[0])}.png" onerror="this.remove()">` : '';
   const lbl = z >= 9 || sel ? `<div class="ac-lbl">${esc(callsign(d) || d.r || d.hex)}</div>` : '';
   return L.divIcon({ className: '', iconSize: [28, 28], iconAnchor: [14, 14],
     html: `<div class="${cls}" style="transform:rotate(${Math.round(d.track ?? d.true_heading ?? 0)}deg)">${PLANE}</div>${logo}${lbl}` });
 }
+
+function setIconIfChanged(m, icon) { if (m.options.icon?.options.html !== icon.options.html) m.setIcon(icon); }
 
 function ingest(list) {
   const now = Date.now(), seen = new Set();
@@ -163,7 +165,7 @@ function ingest(list) {
       planes.set(d.hex, p);
     } else {
       p.d = Object.assign(p.d, d); p.t = now;
-      p.m.setIcon(acIcon(p.d, selected === d.hex));
+      setIconIfChanged(p.m, acIcon(p.d, selected === d.hex));
     }
     p.lat = d.lat; p.lon = d.lon;
     p.m.setLatLng([d.lat, d.lon]);
