@@ -1,6 +1,6 @@
 // Caches the app shell so it opens instantly and works offline (live data still needs a connection).
-const V = 'skywatch-v9';
-const SHELL = ['./', 'index.html', 'style.css?v=9', 'app.js?v=9', 'airports.json', 'airlines.json', 'manifest.webmanifest', 'icon.svg',
+const V = 'skywatch-v10';
+const SHELL = ['./', 'index.html', 'style.css?v=10', 'app.js?v=10', 'airports.json', 'airlines.json', 'manifest.webmanifest', 'icon.svg',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
