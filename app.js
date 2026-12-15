@@ -296,8 +296,10 @@ async function selectPlane(hex) {
     <div id="pl-route"></div>
     <div id="pl-talk"></div>
     <div class="grid" id="pl-stats"></div>
+    <div id="pl-info"></div>
+    <div id="pl-hist"></div>
     <div id="pl-tags"></div>`);
-  updatePlaneStats(); drawTrail();
+  updatePlaneStats(); drawTrail(); renderInfo(d, null); loadHistory(hex);
 
   // route
   if (d.demoRoute) showRoute(d.demoRoute.map(a => ({ iata: a.iata, icao: a.id, name: a.name, city: a.city, lat: a.lat, lon: a.lon })), 'Demo route');
@@ -319,12 +321,50 @@ async function selectPlane(hex) {
   const a = (await acCache.get(hex))?.response?.aircraft;
   if (selected !== hex) return;
   if (a) $('pl-airline').textContent = [a.registration, [a.manufacturer, a.type].filter(Boolean).join(' '), a.registered_owner].filter(Boolean).join(' · ');
+  renderInfo(d, a);
   const reg = d.r || a?.registration;
   let pic = await psJob;
   if (!pic && reg && !d.r) pic = await findPhoto(hex + ':reg', reg, true);
   if (!pic && a && /^https:\/\//.test(a.url_photo || a.url_photo_thumbnail || ''))
     pic = { src: a.url_photo || a.url_photo_thumbnail, by: '', from: 'airport-data.com', link: '' };
   renderPhoto(hex, pic, reg);
+}
+
+/* ---------- aircraft details: airline, model, owner, age ---------- */
+let AGES = null;   // { "7c": { "ad43": 119 } }  = built 1900 + n  (OpenSky aircraft register, Nov 2024)
+const agesJob = () => AGES ? Promise.resolve(AGES) : fetch('aircraft-age.json').then(r => r.json()).then(t => (AGES = t)).catch(() => (AGES = {}));
+async function renderInfo(d, a) {
+  const hex = d.hex, al = airlineOf(d), ages = await agesJob();
+  if (selected !== hex || !$('pl-info')) return;
+  const n = ages[hex.slice(0, 2)]?.[hex.slice(2)], built = n != null ? 1900 + n : null;
+  const age = built ? new Date().getFullYear() - built : null;
+  const rows = [
+    ['Airline', al?.[1]],
+    ['Aircraft', a ? [a.manufacturer, a.type].filter(Boolean).join(' ') : d.desc],
+    ['Registration', a?.registration || d.r],
+    ['Owner', a?.registered_owner],
+    ['Country', a?.registered_owner_country_name],
+    ['Built', built ? `${built} · ${age < 1 ? 'under 1 year' : age + (age === 1 ? ' year' : ' years')} old` : null]
+  ].filter(r => r[1]);
+  $('pl-info').innerHTML = rows.length ? `<h3>Aircraft</h3><dl class="info">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : '';
+}
+
+/* ---------- recent flights, last 2 days (OpenSky, through your relay; OpenSky adds flights overnight) ---------- */
+const histCache = new Map();
+async function loadHistory(hex) {
+  const el = () => $('pl-hist');
+  if (!settings.proxy || hex.startsWith('de')) return;
+  if (!histCache.has(hex)) histCache.set(hex, fetch(srv('/history?icao24=' + hex)).then(r => r.ok ? r.json() : r.json().then(j => Promise.reject(j))).catch(e => ({ error: e?.error || 'unavailable' })));
+  const j = await histCache.get(hex);
+  if (selected !== hex || !el()) return;
+  if (j.error === 'not set up') { el().innerHTML = ''; histCache.delete(hex); return; }
+  if (j.error) { el().innerHTML = ''; return; }   // hide quietly if the flight log can't be reached
+  const code = icao => { const ap = icao && apByIdent.get(icao); return ap ? (ap.iata || ap.id) : (icao || '?'); };
+  const t = s => s ? new Date(s * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—';
+  const fl = (j.flights || []).sort((x, y) => y.firstSeen - x.firstSeen);
+  el().innerHTML = '<h3>Recent flights</h3>' + (fl.length
+    ? `<ul class="hist">${fl.map(f => `<li><b>${esc(code(f.estDepartureAirport))} → ${esc(code(f.estArrivalAirport))}</b><span>${esc((f.callsign || '').trim())}</span><span>${t(f.firstSeen)} – ${t(f.lastSeen)}</span></li>`).join('')}</ul>`
+    : '<p class="note">No completed flights logged in the last 2 days.</p>');
 }
 
 const photoCache = new Map();
@@ -404,7 +444,8 @@ function renderTalk(d) {
   el.innerHTML = `<div class="talk">
     <p>Likely on <b>${esc(KIND_NAME[g.kind])}</b>${g.kind !== 'CTR' ? ` at <b>${esc(a.iata || a.id)}</b>` : ` near ${esc(a.iata || a.id)}`}${fq ? ` · ${fq}` : ''}</p>
     <div class="btns">
-      ${feed ? `<button class="btn primary" data-play="${esc(a.id)}|${list.indexOf(feed)}">${PLAY_SVG} Listen: ${esc(feed.label)}</button>` : ''}
+      ${feed ? `<button class="btn primary" data-play="${esc(a.id)}|${list.indexOf(feed)}">${PLAY_SVG} Listen: ${esc(feed.label)}</button>`
+        : g.kind !== 'CTR' ? `<a class="btn primary" href="https://www.liveatc.net/search/?icao=${encodeURIComponent(a.id)}" target="_blank" rel="noopener">${PLAY_SVG} Listen: ${esc(a.iata || a.id)} on LiveATC</a>` : ''}
       <button class="btn" data-airport="${esc(a.id)}">${esc(a.iata || a.id)} frequencies</button>
     </div>
     <p class="why">${esc(g.why)}. This is a best guess from position and altitude, not the real assigned frequency.</p></div>`;
@@ -414,6 +455,7 @@ function renderTalk(d) {
 const atcCache = new Map();   // ICAO -> { state: 'loading'|'ok'|'err', feeds: [] }
 const mountOf = f => f.mount || ((f.page || '').match(/mount=([a-z0-9_]+)/i) || (f.url || '').match(/liveatc\.net\/([a-z0-9_]+)$/i) || [])[1] || null;
 function loadAtc(a) {
+  return;   // LiveATC refuses relayed requests, so feeds can't be listed automatically; Listen opens LiveATC instead
   if (!settings.proxy || !a || atcCache.has(a.id)) return;
   atcCache.set(a.id, { state: 'loading', feeds: [] });
   fetch(srv('/atc/feeds?icao=' + encodeURIComponent(a.id)))
@@ -453,12 +495,9 @@ function renderAirport(a) {
     <h3>Listen live</h3>
     <ul class="feeds">${list.map((f, i) => `<li><button class="btn" data-play="${esc(a.id)}|${i}">${PLAY_SVG} ${esc(f.label)}</button>${i < nSaved
       ? `<button class="btn x" data-del="${esc(a.id)}|${i}" aria-label="Remove ${esc(f.label)}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>` : ''}</li>`).join('')}</ul>
-    ${!settings.proxy ? (list.length ? '' : '<p class="note">No audio feed saved for this airport yet. Set up your relay in Settings to list LiveATC feeds automatically.</p>')
-      : atc?.state === 'loading' ? '<p class="note">Finding LiveATC feeds…</p>'
-      : atc?.state === 'err' ? '<p class="note">Couldn’t reach your relay. Check its URL and key in Settings.</p>'
-      : list.length ? '' : '<p class="note">LiveATC has no feeds for this airport.</p>'}
+    ${list.length ? '' : '<p class="note">Tap below to hear this airport’s live feeds on LiveATC (opens Safari; audio keeps playing when you switch back here).</p>'}
     <div class="btns">
-      <a class="btn${list.length ? '' : ' primary'}" href="https://www.liveatc.net/search/?icao=${encodeURIComponent(a.id)}" target="_blank" rel="noopener">Open on LiveATC</a>
+      <a class="btn${list.length ? '' : ' primary'}" href="https://www.liveatc.net/search/?icao=${encodeURIComponent(a.id)}" target="_blank" rel="noopener">${PLAY_SVG} Listen on LiveATC</a>
       <button class="btn" data-addfeed="${esc(a.id)}">+ Add a feed</button>
     </div>
     <h3>Traffic</h3><p class="note" id="ap-traffic"></p>

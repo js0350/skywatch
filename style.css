@@ -120,3 +120,8 @@ dialog .row button{min-height:44px;padding:0 18px;border-radius:10px;border:1px 
 #feed-list li span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #feed-list button{min-height:36px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;padding:0 10px}
 .ac-logo{position:absolute;left:24px;top:-15px;height:16px;max-width:64px;pointer-events:none;object-fit:contain;filter:drop-shadow(0 0 .6px #fff) drop-shadow(0 0 .6px #fff) drop-shadow(0 0 1px #fff)}
+.info{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0 0 12px;font-size:14px}
+.info dt{color:var(--mute)}.info dd{margin:0;color:var(--ink)}
+.hist{list-style:none;margin:0 0 12px;padding:0;font-size:14px}
+.hist li{display:grid;grid-template-columns:1fr auto auto;gap:10px;padding:7px 0;border-bottom:1px solid var(--panel2)}
+.hist li span{color:var(--mute);font-size:12px;align-self:center}

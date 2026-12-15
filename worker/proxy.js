@@ -3,6 +3,7 @@
 //   GET /?url=<https url>          JSON relay with CORS for the flight/photo APIs (allow-listed hosts only)
 //   GET /atc/feeds?icao=KJFK        the LiveATC feeds listed for an airport: [{mount, name}]  (cached 12 h)
 //   GET /atc/stream/<mount>         relays a LiveATC audio stream over HTTPS so the app can play it
+//   GET /history?icao24=7cad43      the aircraft's flights since yesterday (UTC) from OpenSky (needs OS_ID + OS_SECRET secrets)
 //
 // Every request must carry ?k=<KEY>. Until the KEY secret is set, every request is refused.
 // Deploy:  npx wrangler deploy        (uses wrangler.toml)   then   npx wrangler secret put KEY
@@ -19,6 +20,7 @@ export default {
     const u = new URL(req.url);
     if (!env.KEY || u.searchParams.get('k') !== env.KEY) return json({ error: 'bad key' }, 401);
 
+    if (u.pathname === '/history') return history(u.searchParams.get('icao24'), env);
     if (u.pathname === '/atc/feeds') return feeds(u.searchParams.get('icao'), ctx);
     const m = u.pathname.match(/^\/atc\/stream\/([a-z0-9_]{3,40})$/i);
     if (m) return stream(m[1].toLowerCase(), req);
@@ -76,4 +78,27 @@ async function stream(mount, req) {
   finally { clearTimeout(t); }
   if (!r.ok || !r.body) return json({ error: 'stream offline (' + r.status + ')' }, 502);
   return new Response(r.body, { headers: { ...CORS, 'Content-Type': r.headers.get('Content-Type') || 'audio/mpeg', 'Cache-Control': 'no-store' } });
+}
+
+// OpenSky flight history (yesterday + today, UTC). Uses an OpenSky API client (free account) stored as the OS_ID / OS_SECRET secrets.
+let osToken = null, osTokenExp = 0;
+async function history(hex, env) {
+  if (!env.OS_ID || !env.OS_SECRET) return json({ error: 'not set up' });
+  if (!/^[0-9a-f]{6}$/i.test(hex || '')) return json({ error: 'bad icao24' }, 400);
+  // NOTE (Dec 2026): OpenSky currently refuses connections from Cloudflare, so this returns an error from here.
+  if (!osToken || Date.now() > osTokenExp) {
+    const t = await fetch('https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token', {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ grant_type: 'client_credentials', client_id: env.OS_ID, client_secret: env.OS_SECRET }) });
+    if (!t.ok) return json({ error: 'opensky login ' + t.status }, 502);
+    const j = await t.json(); osToken = j.access_token; osTokenExp = Date.now() + ((j.expires_in || 1800) - 60) * 1000;
+  }
+  const end = Math.floor(Date.now() / 1000), begin = (Math.floor(end / 86400) - 1) * 86400;   // OpenSky allows 2 calendar days (UTC)
+  const r = await fetch(`https://opensky-network.org/api/flights/aircraft?icao24=${hex.toLowerCase()}&begin=${begin}&end=${end}`,
+    { headers: { Authorization: 'Bearer ' + osToken }, cf: { cacheTtl: 600 } });
+  if (r.status === 404) return json({ flights: [] }, 200, { 'Cache-Control': 'public, max-age=600' });
+  if (!r.ok) return json({ error: 'opensky ' + r.status }, 502);
+  const flights = (await r.json()).map(f => ({ callsign: f.callsign, firstSeen: f.firstSeen, lastSeen: f.lastSeen,
+    estDepartureAirport: f.estDepartureAirport, estArrivalAirport: f.estArrivalAirport }));
+  return json({ flights }, 200, { 'Cache-Control': 'public, max-age=600' });
 }
