@@ -1,7 +1,6 @@
 {
   "name": "SkyWatch — live flights & ATC",
   "short_name": "SkyWatch",
-  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",

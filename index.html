@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700&family=Inter:wght@400;600&display=swap">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <div id="map" aria-label="Flight map"></div>
@@ -75,7 +75,7 @@
       </select>
     </label>
     <label>Your SkyWatch relay <small>Your Cloudflare Worker from worker/proxy.js. It lists and plays LiveATC feeds, and relays flight data if your browser blocks it.</small>
-      <input id="set-proxy" type="url" placeholder="https://skywatch-relay.yourname.workers.dev" autocomplete="off">
+      <input id="set-proxy" type="url" placeholder="Relay URL, or paste your whole setup link" autocomplete="off">
     </label>
     <label>Relay key <small>The KEY secret you set on the worker.</small>
       <input id="set-key" type="password" autocomplete="off">
@@ -110,6 +110,6 @@
 
 <audio id="audio" preload="none"></audio>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>

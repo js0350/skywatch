@@ -10,13 +10,19 @@ const settings = Object.assign({ source: 'adsblol', proxy: '', key: '', rate: 50
 let feeds = store.get('feeds', {});   // { ICAO: [{label,url}] }
 
 // one-tap setup link: …/#setup=<base64 of {"u":relay url,"k":key}>, saved to this device then removed from the address bar
-if (location.hash.startsWith('#setup=')) {
+// The #setup part is left in the address on purpose: iPhone Home Screen apps don't share Safari's storage,
+// so "Add to Home Screen" must save the full link for the installed app to know your relay.
+function applySetup(text) {
+  const m = /#setup=([A-Za-z0-9+/=_-]+)/.exec(text || ''); if (!m) return false;
   try {
-    const c = JSON.parse(atob(location.hash.slice(7).replace(/-/g, '+').replace(/_/g, '/')));
-    if (/^https:\/\//.test(c.u)) { settings.proxy = c.u; settings.key = String(c.k || ''); if (settings.source === 'airplanes') settings.source = 'adsblol'; /* airplanes.live refuses relayed requests */ store.set('settings', settings); }
-  } catch { /* ignore a broken link */ }
-  history.replaceState(null, '', location.pathname + location.search);
+    const c = JSON.parse(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')));
+    if (!/^https:\/\//.test(c.u)) return false;
+    settings.proxy = c.u; settings.key = String(c.k || '');
+    if (settings.source === 'airplanes') settings.source = 'adsblol';   // airplanes.live refuses relayed requests
+    store.set('settings', settings); return true;
+  } catch { return false; }   // ignore a broken link
 }
+applySetup(location.hash);
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -658,6 +664,7 @@ $('settings').addEventListener('close', () => {
   if ($('settings').returnValue !== 'save') return;
   const src = $('set-source').value, changed = src !== settings.source;
   Object.assign(settings, { source: src, proxy: $('set-proxy').value.trim(), key: $('set-key').value.trim(), rate: +$('set-rate').value });
+  if (applySetup(settings.proxy)) { $('set-proxy').value = settings.proxy; $('set-key').value = settings.key; }
   atcCache.clear();
   store.set('settings', settings);
   if (changed) { for (const p of planes.values()) acLayer.removeLayer(p.m); planes.clear(); closeSheet(); }
