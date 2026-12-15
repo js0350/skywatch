@@ -1,6 +1,6 @@
 // Caches the app shell so it opens instantly and works offline (live data still needs a connection).
-const V = 'skywatch-v5';
-const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'airports.json', 'manifest.webmanifest', 'icon.svg',
+const V = 'skywatch-v6';
+const SHELL = ['./', 'index.html', 'style.css?v=6', 'app.js?v=6', 'airports.json', 'manifest.webmanifest', 'icon.svg',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
@@ -10,6 +10,6 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   const shell = u.origin === location.origin || u.hostname === 'cdnjs.cloudflare.com';
   if (!shell) return;                                  // live APIs, tiles and audio go straight to the network
-  e.respondWith(fetch(e.request).then(r => { const c = r.clone(); caches.open(V).then(x => x.put(e.request, c)); return r; })
+  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => { const c = r.clone(); caches.open(V).then(x => x.put(e.request, c)); return r; })
     .catch(() => caches.match(e.request)));
 });
