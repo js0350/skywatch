@@ -119,3 +119,4 @@ dialog .row button{min-height:44px;padding:0 18px;border-radius:10px;border:1px 
 #feed-list li{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
 #feed-list li span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #feed-list button{min-height:36px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;padding:0 10px}
+.ac-logo{position:absolute;left:22px;top:-16px;height:16px;max-width:64px;padding:2px 4px;background:#fff;border-radius:4px;box-shadow:0 1px 3px #0008;pointer-events:none;object-fit:contain}

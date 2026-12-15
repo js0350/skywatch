@@ -73,18 +73,19 @@ const BASE = {
   streets: { name: 'Streets', layers: [['https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 18, attribution: 'Map &copy; Esri, HERE, Garmin, &copy; OpenStreetMap' }]] },
   satellite: { name: 'Satellite', layers: [
     ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 18, attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics' }],
+    ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 18, minZoom: 6, opacity: 0.8 }],
     ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 18 }]] }
 };
-let baseKey = store.get('base', 'dark'), baseLayers = [];
+let baseKey = store.get('base2', 'satellite'), baseLayers = [];   // 'base2': satellite became the default
 function setBase(k) {
   baseLayers.forEach(l => map.removeLayer(l));
   baseKey = BASE[k] ? k : 'dark';
   baseLayers = BASE[baseKey].layers.map(([u, o]) => L.tileLayer(u, o).addTo(map));
-  baseLayers.forEach(l => l.bringToBack());
-  store.set('base', baseKey);
+  [...baseLayers].reverse().forEach(l => l.bringToBack());   // keep labels on top of imagery
+  store.set('base2', baseKey);
 }
 setBase(baseKey);
-map.attributionControl.addAttribution('Flights: ' + (settings.source === 'adsblol' ? 'adsb.lol (ODbL)' : settings.source === 'demo' ? 'demo' : 'airplanes.live') + ' | Airports: OurAirports');
+map.attributionControl.addAttribution('Flights: ' + (settings.source === 'adsblol' ? 'adsb.lol (ODbL)' : settings.source === 'demo' ? 'demo' : 'airplanes.live') + ' | Airports: OurAirports | Airlines: OpenFlights (ODbL), logos: avs.io');
 document.getElementById('btn-base').onclick = () => {
   const ks = Object.keys(BASE), next = ks[(ks.indexOf(baseKey) + 1) % ks.length];
   setBase(next); $('src').textContent = 'Map: ' + BASE[next].name;
@@ -97,6 +98,10 @@ const acLayer = L.layerGroup().addTo(map);
 // row: [ident, iata, name, lat, lon, size(2 large,1 medium), elev, city, country, freqs[[type,desc,mhz]]]
 let airports = [];
 const apByIdent = new Map();
+let AIRLINE_CODES = {};
+fetch('airlines.json').then(r => r.json()).then(t => { AIRLINE_CODES = t; for (const p of planes.values()) p.m.setIcon(acIcon(p.d, selected === p.d.hex)); }).catch(() => {});
+const airlineOf = d => { const m = /^([A-Z]{3})\d/.exec(callsign(d)); return m && AIRLINE_CODES[m[1]]; };
+
 fetch('airports.json').then(r => r.json()).then(rows => {
   airports = rows.map(r => ({ id: r[0], iata: r[1], name: r[2], lat: r[3], lon: r[4], size: r[5], elev: r[6], city: r[7], cc: r[8], freqs: r[9] }));
   airports.forEach(a => apByIdent.set(a.id, a));
@@ -139,9 +144,11 @@ const isEmg = d => ['7500', '7600', '7700'].includes(d.squawk) || (d.emergency &
 
 function acIcon(d, sel) {
   const cls = 'ac' + (onGround(d) ? ' gnd' : '') + (isEmg(d) ? ' emg' : '') + (sel ? ' sel' : '');
-  const lbl = map.getZoom() >= 9 || sel ? `<div class="ac-lbl">${esc(callsign(d) || d.r || d.hex)}</div>` : '';
+  const z = map.getZoom(), al = (z >= 8 || sel) && airlineOf(d);
+  const logo = al ? `<img class="ac-logo" alt="" src="https://pics.avs.io/120/40/${encodeURIComponent(al[0])}.png" onerror="this.remove()">` : '';
+  const lbl = z >= 9 || sel ? `<div class="ac-lbl">${esc(callsign(d) || d.r || d.hex)}</div>` : '';
   return L.divIcon({ className: '', iconSize: [28, 28], iconAnchor: [14, 14],
-    html: `<div class="${cls}" style="transform:rotate(${Math.round(d.track ?? d.true_heading ?? 0)}deg)">${PLANE}</div>${lbl}` });
+    html: `<div class="${cls}" style="transform:rotate(${Math.round(d.track ?? d.true_heading ?? 0)}deg)">${PLANE}</div>${logo}${lbl}` });
 }
 
 function ingest(list) {
