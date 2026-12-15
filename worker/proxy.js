@@ -67,7 +67,13 @@ async function stream(mount, req) {
     const pls = await (await fetch(`https://www.liveatc.net/play/${mount}.pls`, { headers: { 'User-Agent': UA } })).text();
     const f = pls.match(/^File1=(\S+)/m); if (f) src = f[1];
   } catch { /* use default */ }
-  const r = await fetch(src, { headers: { 'User-Agent': UA, 'Icy-MetaData': '0' }, signal: req.signal });
+  // give up after 8 s without a response, so the app can fall back to "Open on LiveATC"
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 8000);
+  req.signal?.addEventListener('abort', () => ctl.abort());
+  let r;
+  try { r = await fetch(src, { headers: { 'User-Agent': UA, 'Icy-MetaData': '0' }, signal: ctl.signal }); }
+  catch { return json({ error: 'stream unreachable' }, 502); }
+  finally { clearTimeout(t); }
   if (!r.ok || !r.body) return json({ error: 'stream offline (' + r.status + ')' }, 502);
   return new Response(r.body, { headers: { ...CORS, 'Content-Type': r.headers.get('Content-Type') || 'audio/mpeg', 'Cache-Control': 'no-store' } });
 }

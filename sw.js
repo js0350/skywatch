@@ -1,5 +1,5 @@
 // Caches the app shell so it opens instantly and works offline (live data still needs a connection).
-const V = 'skywatch-v3';
+const V = 'skywatch-v4';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'airports.json', 'manifest.webmanifest', 'icon.svg',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'];

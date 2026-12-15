@@ -6,14 +6,14 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('sw.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem('sw.' + k, JSON.stringify(v)); } catch {} }
 };
-const settings = Object.assign({ source: 'airplanes', proxy: '', key: '', rate: 5000 }, store.get('settings', {}));
+const settings = Object.assign({ source: 'adsblol', proxy: '', key: '', rate: 5000 }, store.get('settings', {}));
 let feeds = store.get('feeds', {});   // { ICAO: [{label,url}] }
 
 // one-tap setup link: …/#setup=<base64 of {"u":relay url,"k":key}>, saved to this device then removed from the address bar
 if (location.hash.startsWith('#setup=')) {
   try {
     const c = JSON.parse(atob(location.hash.slice(7).replace(/-/g, '+').replace(/_/g, '/')));
-    if (/^https:\/\//.test(c.u)) { settings.proxy = c.u; settings.key = String(c.k || ''); store.set('settings', settings); }
+    if (/^https:\/\//.test(c.u)) { settings.proxy = c.u; settings.key = String(c.k || ''); if (settings.source === 'airplanes') settings.source = 'adsblol'; /* airplanes.live refuses relayed requests */ store.set('settings', settings); }
   } catch { /* ignore a broken link */ }
   history.replaceState(null, '', location.pathname + location.search);
 }
