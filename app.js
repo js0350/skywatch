@@ -66,10 +66,11 @@ async function getJSON(u, ms = 10000) {
 const saved = store.get('view', null);
 const map = L.map('map', { worldCopyJump: true, zoomControl: false, attributionControl: true })
   .setView(saved ? [saved.lat, saved.lon] : [40.64, -73.78], saved ? saved.z : 9);
-const OSM = '&copy; OpenStreetMap &copy; CARTO';
 const BASE = {
-  dark: { name: 'Dark', layers: [['https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 19, attribution: OSM }]] },
-  streets: { name: 'Streets', layers: [['https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 19, attribution: OSM }]] },
+  dark: { name: 'Dark', layers: [
+    ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 16, attribution: 'Map &copy; Esri, HERE, Garmin, &copy; OpenStreetMap' }],
+    ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 16 }]] },
+  streets: { name: 'Streets', layers: [['https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 18, attribution: 'Map &copy; Esri, HERE, Garmin, &copy; OpenStreetMap' }]] },
   satellite: { name: 'Satellite', layers: [
     ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 18, attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics' }],
     ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 18 }]] }
@@ -197,7 +198,9 @@ async function poll() {
     ingest(list);
     setStatus(`${planes.size} aircraft${q.capped ? ' · zoom in to see more' : ''}`);
   } catch (e) {
-    setStatus(null, `Flight data unavailable (${e.message || 'network'}). Try another source or a proxy in Settings.`);
+    setStatus(null, settings.proxy || settings.source === 'demo'
+      ? `Flight data unavailable (${e.message || 'network'}). Try another source in Settings.`
+      : 'Live flights need your relay: open your one-tap setup link once in this browser (or add the relay in Settings).');
   }
 }
 let pollTimer;
